@@ -498,6 +498,9 @@ const [formError, setFormError] = useState("");
     };
 
     loadFrameRef.current = loadFrame;
+    const fallbackTimer = window.setTimeout(() => {
+      if (!cancelled) setIsLoaded(true);
+    }, 1500);
 
     // تحميل الإطار الأول وعدد محدود من الإطارات التالية فقط.
     [0, 1, 2, 3].forEach(loadFrame);
@@ -505,6 +508,7 @@ const [formError, setFormError] = useState("");
     return () => {
       cancelled = true;
       loadFrameRef.current = null;
+      window.clearTimeout(fallbackTimer);
       if (updateRaf) window.cancelAnimationFrame(updateRaf);
     };
   }, [framePaths]);
