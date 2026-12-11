@@ -345,6 +345,7 @@ export default function PortfolioMain() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [aboutGradientProgress, setAboutGradientProgress] = useState(0);
   const [isFirstFrameReady, setIsFirstFrameReady] = useState(false);
+  const loadFrameRef = useRef<((index: number) => void) | null>(null);
 
   // ===== نصوص ثابتة لتأثير الكتابة =====
   const FULL_NAME = "Mohammed Al-Hanani";
@@ -443,101 +444,80 @@ const [formError, setFormError] = useState("");
   }, []);
 
   
-  // ===== تحميل الإطارات تدريجياً بعدد طلبات محدود =====
+  // ===== تحميل الإطارات عند الحاجة لتقليل النقل الأولي =====
   useEffect(() => {
     let cancelled = false;
-    let nextIndex = 0;
-    let completed = 0;
     let updateScheduled = false;
     let updateRaf = 0;
+    const loadedFrames: HTMLImageElement[] = new Array(framePaths.length);
+    const loadingFrames = new Set<number>();
 
-    const loadedFrames: HTMLImageElement[] =
-      new Array(framePaths.length);
-
-    // جمع تحديثات الصور لتقليل إعادة التصيير
     const scheduleFramesUpdate = () => {
       if (updateScheduled || cancelled) return;
-
       updateScheduled = true;
-
       updateRaf = window.requestAnimationFrame(() => {
         updateScheduled = false;
+        if (!cancelled) setFrames([...loadedFrames]);
+      });
+    };
 
-        if (!cancelled) {
-          setFrames([...loadedFrames]);
+    const loadFrame = (index: number) => {
+      if (
+        cancelled ||
+        index < 0 ||
+        index >= framePaths.length ||
+        loadedFrames[index] ||
+        loadingFrames.has(index)
+      ) {
+        return;
+      }
+
+      loadingFrames.add(index);
+      const image = new window.Image();
+      image.decoding = "async";
+      image.fetchPriority = index === 0 ? "high" : "low";
+
+      image.onload = () => {
+        loadingFrames.delete(index);
+        if (cancelled) return;
+
+        loadedFrames[index] = image;
+        scheduleFramesUpdate();
+
+        if (index === 0) {
+          setIsFirstFrameReady(true);
+          setIsLoaded(true);
         }
-      });
+      };
+
+      image.onerror = () => {
+        loadingFrames.delete(index);
+      };
+
+      image.src = framePaths[index];
     };
 
-    const loadImage = (path: string, index: number) =>
-      new Promise<void>((resolve) => {
-        const image = new window.Image();
-        image.decoding = "async";
+    loadFrameRef.current = loadFrame;
 
-        image.onload = () => {
-          if (!cancelled) {
-            loadedFrames[index] = image;
-            completed += 1;
-
-            scheduleFramesUpdate();
-
-            if (index === 0) {
-              setIsFirstFrameReady(true);
-              setIsLoaded(true);
-            }
-
-            if (completed === framePaths.length) {
-              setIsLoaded(true);
-            }
-          }
-
-          resolve();
-        };
-
-        image.onerror = () => {
-          if (!cancelled) {
-            completed += 1;
-
-            if (completed === framePaths.length) {
-              setIsLoaded(true);
-            }
-          }
-
-          resolve();
-        };
-
-        image.src = path;
-      });
-
-    // ستة طلبات متزامنة بدلاً من تحميل جميع الصور دفعة واحدة
-    const worker = async () => {
-      while (!cancelled && nextIndex < framePaths.length) {
-        const index = nextIndex++;
-        await loadImage(framePaths[index], index);
-      }
-    };
-
-    const workerCount = Math.min(6, framePaths.length);
-
-    void Promise.all(
-      Array.from({ length: workerCount }, () => worker())
-    );
-
-    const timer = window.setTimeout(() => {
-      if (!cancelled) {
-        setIsLoaded(true);
-      }
-    }, 1500);
+    // تحميل الإطار الأول وعدد محدود من الإطارات التالية فقط.
+    [0, 1, 2, 3].forEach(loadFrame);
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
-
-      if (updateRaf) {
-        window.cancelAnimationFrame(updateRaf);
-      }
+      loadFrameRef.current = null;
+      if (updateRaf) window.cancelAnimationFrame(updateRaf);
     };
   }, [framePaths]);
+
+  // تحميل الإطارات المحيطة بموضع التمرير الحالي بدلاً من تنزيل التسلسل كاملاً عند فتح الصفحة.
+  useEffect(() => {
+    if (!isFirstFrameReady) return;
+
+    const targetIndex = Math.round(scrollProgress * (FRAME_COUNT - 1));
+    for (let offset = -2; offset <= 2; offset += 1) {
+      loadFrameRef.current?.(targetIndex + offset);
+    }
+  }, [scrollProgress, isFirstFrameReady]);
 
   // ===== تأثير الكتابة =====
   useEffect(() => {
