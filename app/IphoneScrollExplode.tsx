@@ -453,10 +453,6 @@ const [formError, setFormError] = useState("");
     let activeLoads = 0;
     let currentTargetIndex = 0;
     const maxConcurrentLoads = 4;
-    const setTargetIndex = (index: number) => {
-      currentTargetIndex = index;
-      pumpQueue();
-    };
     const loadedFrames: HTMLImageElement[] = new Array(framePaths.length);
     const loadingFrames = new Set<number>();
     const pendingFrames = new Set<number>();
@@ -519,6 +515,11 @@ const [formError, setFormError] = useState("");
         image.onerror = finishLoad;
         image.src = framePaths[nextIndex];
       }
+    };
+
+    const setTargetIndex = (index: number) => {
+      currentTargetIndex = index;
+      pumpQueue();
     };
 
     const loadFrame = (index: number) => {
@@ -663,17 +664,25 @@ useEffect(() => {
       frameIndex = Math.min(frames.length - 1, Math.max(0, Math.round(scrollProgress * (frames.length - 1))));
     }
     
-    const image = frames[frameIndex];
-    
-    let finalImage = image;
+    let finalImage = frames[frameIndex];
     let finalIndex = frameIndex;
-    let attempts = 0;
-    while (!finalImage && attempts < frames.length) {
-      finalIndex = (finalIndex + 1) % frames.length;
-      finalImage = frames[finalIndex];
-      attempts++;
+
+    // عند عدم جاهزية الإطار المطلوب، اعرض أقرب إطار محمّل لتقليل القفزات البصرية.
+    if (!finalImage) {
+      for (let distance = 1; distance < frames.length && !finalImage; distance += 1) {
+        const previousIndex = frameIndex - distance;
+        const nextIndex = frameIndex + distance;
+
+        if (previousIndex >= 0 && frames[previousIndex]) {
+          finalIndex = previousIndex;
+          finalImage = frames[previousIndex];
+        } else if (nextIndex < frames.length && frames[nextIndex]) {
+          finalIndex = nextIndex;
+          finalImage = frames[nextIndex];
+        }
+      }
     }
-    
+
     if (!finalImage) return;
 
     const rect = canvas.getBoundingClientRect();
