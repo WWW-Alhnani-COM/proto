@@ -346,6 +346,7 @@ export default function PortfolioMain() {
   const [aboutGradientProgress, setAboutGradientProgress] = useState(0);
   const [isFirstFrameReady, setIsFirstFrameReady] = useState(false);
   const loadFrameRef = useRef<((index: number) => void) | null>(null);
+  const setCurrentFrameTargetRef = useRef<((index: number) => void) | null>(null);
 
   // ===== نصوص ثابتة لتأثير الكتابة =====
   const FULL_NAME = "Mohammed Al-Hanani";
@@ -444,13 +445,21 @@ const [formError, setFormError] = useState("");
   }, []);
 
   
-  // ===== تحميل الإطارات عند الحاجة لتقليل النقل الأولي =====
+  // ===== تحميل الإطارات عند الحاجة مع حد أقصى للطلبات المتزامنة =====
   useEffect(() => {
     let cancelled = false;
     let updateScheduled = false;
     let updateRaf = 0;
+    let activeLoads = 0;
+    let currentTargetIndex = 0;
+    const maxConcurrentLoads = 4;
+    const setTargetIndex = (index: number) => {
+      currentTargetIndex = index;
+      pumpQueue();
+    };
     const loadedFrames: HTMLImageElement[] = new Array(framePaths.length);
     const loadingFrames = new Set<number>();
+    const pendingFrames = new Set<number>();
 
     const scheduleFramesUpdate = () => {
       if (updateScheduled || cancelled) return;
@@ -461,43 +470,75 @@ const [formError, setFormError] = useState("");
       });
     };
 
+    const pumpQueue = () => {
+      while (
+        !cancelled &&
+        activeLoads < maxConcurrentLoads &&
+        pendingFrames.size > 0
+      ) {
+        // اختر الإطار الأقرب لموضع التمرير الحالي أولاً.
+        let nextIndex = -1;
+        let nearestDistance = Number.POSITIVE_INFINITY;
+
+        pendingFrames.forEach((index) => {
+          const distance = Math.abs(index - currentTargetIndex);
+          if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nextIndex = index;
+          }
+        });
+
+        if (nextIndex < 0) return;
+        pendingFrames.delete(nextIndex);
+        loadingFrames.add(nextIndex);
+        activeLoads += 1;
+
+        const image = new window.Image();
+        image.decoding = "async";
+        image.fetchPriority = nextIndex === 0 ? "high" : "low";
+
+        const finishLoad = () => {
+          loadingFrames.delete(nextIndex);
+          activeLoads = Math.max(0, activeLoads - 1);
+          pumpQueue();
+        };
+
+        image.onload = () => {
+          finishLoad();
+          if (cancelled) return;
+
+          loadedFrames[nextIndex] = image;
+          scheduleFramesUpdate();
+
+          if (nextIndex === 0) {
+            setIsFirstFrameReady(true);
+            setIsLoaded(true);
+          }
+        };
+
+        image.onerror = finishLoad;
+        image.src = framePaths[nextIndex];
+      }
+    };
+
     const loadFrame = (index: number) => {
       if (
         cancelled ||
         index < 0 ||
         index >= framePaths.length ||
         loadedFrames[index] ||
-        loadingFrames.has(index)
+        loadingFrames.has(index) ||
+        pendingFrames.has(index)
       ) {
         return;
       }
 
-      loadingFrames.add(index);
-      const image = new window.Image();
-      image.decoding = "async";
-      image.fetchPriority = index === 0 ? "high" : "low";
-
-      image.onload = () => {
-        loadingFrames.delete(index);
-        if (cancelled) return;
-
-        loadedFrames[index] = image;
-        scheduleFramesUpdate();
-
-        if (index === 0) {
-          setIsFirstFrameReady(true);
-          setIsLoaded(true);
-        }
-      };
-
-      image.onerror = () => {
-        loadingFrames.delete(index);
-      };
-
-      image.src = framePaths[index];
+      pendingFrames.add(index);
+      pumpQueue();
     };
 
     loadFrameRef.current = loadFrame;
+    setCurrentFrameTargetRef.current = setTargetIndex;
     const fallbackTimer = window.setTimeout(() => {
       if (!cancelled) setIsLoaded(true);
     }, 1500);
@@ -507,17 +548,22 @@ const [formError, setFormError] = useState("");
 
     return () => {
       cancelled = true;
+      pendingFrames.clear();
       loadFrameRef.current = null;
+      setCurrentFrameTargetRef.current = null;
       window.clearTimeout(fallbackTimer);
       if (updateRaf) window.cancelAnimationFrame(updateRaf);
     };
   }, [framePaths]);
 
-  // تحميل الإطارات المحيطة بموضع التمرير الحالي بدلاً من تنزيل التسلسل كاملاً عند فتح الصفحة.
+  // تحميل الإطارات المحيطة بموضع التمرير الحالي، مع تحديث أولوية قائمة الانتظار.
   useEffect(() => {
     if (!isFirstFrameReady) return;
 
     const targetIndex = Math.round(scrollProgress * (FRAME_COUNT - 1));
+    setCurrentFrameTargetRef.current?.(targetIndex);
+    // تُستخدم الأولوية الحالية عند اختيار الطلب التالي من قائمة الانتظار.
+    // لا نبدأ أكثر من أربعة طلبات صور في الوقت نفسه.
     for (let offset = -2; offset <= 2; offset += 1) {
       loadFrameRef.current?.(targetIndex + offset);
     }
