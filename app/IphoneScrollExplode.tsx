@@ -506,10 +506,9 @@ const [formError, setFormError] = useState("");
           loadedFrames[nextIndex] = image;
           scheduleFramesUpdate();
 
-          if (nextIndex === 0) {
-            setIsFirstFrameReady(true);
-            setIsLoaded(true);
-          }
+          // أي إطار أولي ناجح يكفي لبدء تحميل الإطارات المجاورة.
+          setIsFirstFrameReady(true);
+          setIsLoaded(true);
         };
 
         image.onerror = finishLoad;
