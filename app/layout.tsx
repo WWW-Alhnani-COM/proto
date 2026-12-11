@@ -18,7 +18,7 @@ const cairo = Cairo({
   display: "swap",
 });
 
-const SITE_URL = "https://alhanani.vercel.app";
+const SITE_URL = "https://al-hnani.vercel.app";
 
 const manrope = Manrope({
   variable: "--font-display",
