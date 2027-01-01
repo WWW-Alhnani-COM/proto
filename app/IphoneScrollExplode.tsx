@@ -444,6 +444,20 @@ const projects = [
     link: "https://github.com/WWW-Alhnani-COM/juthaa-open-amount-payment",
     description: "واجهة دفع مستقلة عربية RTL تسمح بإدخال مبلغ مفتوح واختيار العملة وتخصيص بيانات التاجر؛ لا تتصل حالياً بمزود دفع."
   }
+,
+  {
+    id: 34,
+    name: "PowerSiment",
+    title: "PowerSiment — Business Operations Platform",
+    handle: "powersiment",
+    status: "نظام قيد التطوير",
+    contactText: "فتح مستودع المشروع",
+    avatarUrl: "https://opengraph.githubassets.com/1/WWW-Alhnani-COM/PowerSiment-production",
+    iconUrl: "https://opengraph.githubassets.com/1/WWW-Alhnani-COM/PowerSiment-production",
+    miniAvatarUrl: "https://opengraph.githubassets.com/1/WWW-Alhnani-COM/PowerSiment-production",
+    link: "https://github.com/WWW-Alhnani-COM/PowerSiment-production",
+    description: "منصة مبنية بـ Laravel لإدارة صفحات الخدمات والصفحات التسويقية وطلبات الخدمات والمقالات وعمليات التواصل والتسويق."
+  }
 ];
 
 // ===== بيانات التقنيات والمهارات =====
