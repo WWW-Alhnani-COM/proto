@@ -208,8 +208,7 @@ const projects = [
     miniAvatarUrl: '/img/a3.jpg',
     link: 'https://episys.vercel.app',
     description: 'نظام إدارة المطاعم والطلب الذكي (Episys).'
-  }
-,
+  },
   {
     id: 16,
     name: "متجري | MATJARI",
@@ -443,8 +442,7 @@ const projects = [
     miniAvatarUrl: "https://opengraph.githubassets.com/1/WWW-Alhnani-COM/juthaa-open-amount-payment",
     link: "https://github.com/WWW-Alhnani-COM/juthaa-open-amount-payment",
     description: "واجهة دفع مستقلة عربية RTL تسمح بإدخال مبلغ مفتوح واختيار العملة وتخصيص بيانات التاجر؛ لا تتصل حالياً بمزود دفع."
-  }
-,
+  },
   {
     id: 34,
     name: "PowerSiment",
